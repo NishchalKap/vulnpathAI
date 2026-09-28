@@ -60,9 +60,24 @@ def create_vulnerabilities(rows: List[Dict[str, Any]]) -> None:
     get_connection().run_batch_write(MERGE_VULNERABILITY, rows)
 
 
+UPDATE_VULNERABILITY_ENRICHMENT = """
+UNWIND $rows AS row
+MATCH (v:Vulnerability {vuln_id: row.vuln_id})
+SET v.epss_score = row.epss_score,
+    v.in_kev = row.in_kev,
+    v.p_exploit = toFloat(row.p_exploit),
+    v.p_source = row.p_source
+"""
+
+
+def update_vulnerability_enrichment(rows: List[Dict[str, Any]]) -> None:
+    get_connection().run_batch_write(UPDATE_VULNERABILITY_ENRICHMENT, rows)
+
+
 def create_users(rows: List[Dict[str, Any]]) -> None:
     get_connection().run_batch_write(MERGE_USER, rows)
 
 
 def create_software(rows: List[Dict[str, Any]]) -> None:
     get_connection().run_batch_write(MERGE_SOFTWARE, rows)
+

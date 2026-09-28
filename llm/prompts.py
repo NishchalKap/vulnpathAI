@@ -35,6 +35,15 @@ CYPHER_GENERATION_TEMPLATE = """You are an expert Neo4j Cypher query writer for 
 Graph schema:
 {schema}
 
+STRICT CYPHER RULES — you must follow these exactly:
+
+Never use ternary operator ? : — Neo4j does not support it. Use CASE WHEN instead. Example: CASE WHEN a.criticality = 'critical' THEN 100 WHEN a.criticality = 'high' THEN 50 ELSE 0 END
+Never use department property — assets use asset_type and hostname properties
+Always put a space before RETURN keyword
+Available Asset properties: asset_id, hostname, ip_address, asset_type, criticality, os, exposed_to_internet, zone
+Available Vulnerability properties: vuln_id, cve_id, cvss_score, epss_score, in_kev, p_exploit, description
+Note: Do not filter by asset_type = 'hospital' as asset_type values are server, workstation, iot, network_device. When searching by exploitation probability, use WHERE v.p_exploit IS NOT NULL.
+
 Rules:
 - Only use the node labels, relationship types, and properties given in the schema above.
 - Always return meaningful, human-readable properties (e.g. hostname, cve_id) rather than internal node ids.

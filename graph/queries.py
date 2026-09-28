@@ -166,36 +166,39 @@ def get_asset_features() -> List[Dict[str, Any]]:
 
 Q_CVE_CATALOG_STATS = """
 MATCH (v:CVECatalog)
-RETURN count(v) AS total_cves,
-       avg(v.cvss_score) AS avg_cvss,
-       max(v.cvss_score) AS max_cvss,
-       sum(CASE WHEN v.severity = 'CRITICAL' THEN 1 ELSE 0 END) AS critical_count,
-       sum(CASE WHEN v.severity = 'HIGH' THEN 1 ELSE 0 END) AS high_count
+RETURN count(v) AS total_cves, coalesce(avg(v.cvss_score), 0.0) AS avg_cvss
+"""
+
+Q_TOP_CWE_TOP10 = """
+MATCH (v:CVECatalog)
+WHERE v.cwe IS NOT NULL AND v.cwe <> ''
+WITH v.cwe AS cwe, count(*) AS count
+ORDER BY count DESC
+LIMIT 10
+RETURN cwe, count
 """
 
 Q_CVE_CATALOG_SEARCH = """
-MATCH (v:CVECatalog)
-WHERE v.cve_id = $cve_id
+MATCH (v:CVECatalog {cve_id: $cve_id})
 RETURN v
-"""
-
-Q_TOP_CWE_CATEGORIES = """
-MATCH (v:CVECatalog)
-WHERE v.cwe_id IS NOT NULL
-RETURN v.cwe_id AS cwe_id, count(*) AS cve_count, avg(v.cvss_score) AS avg_cvss
-ORDER BY cve_count DESC
-LIMIT 20
 """
 
 
 def get_cve_catalog_stats() -> Dict[str, Any]:
-    rows = run(Q_CVE_CATALOG_STATS)
-    return rows[0] if rows else {}
+    stats = run(Q_CVE_CATALOG_STATS)
+    cwe_rows = run(Q_TOP_CWE_TOP10)
+    res = stats[0] if stats else {"total_cves": 0, "avg_cvss": 0.0}
+    res["count_by_cwe_top10"] = cwe_rows
+    res["top_cwe"] = cwe_rows
+    return res
 
 
 def get_cve_by_id(cve_id: str) -> Dict[str, Any]:
     rows = run(Q_CVE_CATALOG_SEARCH, {"cve_id": cve_id})
-    return rows[0]["v"] if rows else {}
+    if not rows:
+        rows = run("MATCH (v:CVECatalog) WHERE toLower(v.cve_id) = toLower($cve_id) RETURN v", {"cve_id": cve_id})
+    return dict(rows[0]["v"]) if rows else {}
+
 
 
 def get_top_cwe_categories() -> List[Dict[str, Any]]:

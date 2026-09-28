@@ -13,6 +13,9 @@ Run with:
 
 import logging
 from typing import Optional, List
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +33,11 @@ from analysis.attack_paths import (
 from analysis.risk_score import compute_risk_scores, risk_score_for_asset
 from analysis.centrality import pagerank, betweenness, degree
 from analysis.critical_assets import rank_critical_assets
+from analysis.hospital import (
+    get_hospital_attack_paths,
+    get_hospital_choke_points,
+    simulate_patch_analysis,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -235,6 +243,27 @@ def api_degree():
 @app.get("/analysis/critical-assets")
 def api_critical_assets(top_n: int = Query(10, ge=1, le=100)):
     return rank_critical_assets(top_n=top_n)
+
+
+# ---------------------------------------------------------------- hospital
+
+
+@app.get("/hospital/attack-paths")
+def hospital_attack_paths(max_hops: int = Query(6, ge=1, le=15)):
+    """Returns potential attack paths from internet-exposed entry points to critical hospital assets with -log(p) weights."""
+    return get_hospital_attack_paths(max_hops=max_hops)
+
+
+@app.get("/hospital/choke-points")
+def hospital_choke_points(top_n: int = Query(10, ge=1, le=50), max_hops: int = Query(6, ge=1, le=15)):
+    """Identifies hospital assets and vulnerabilities that appear across multiple attack paths."""
+    return get_hospital_choke_points(top_n=top_n, max_hops=max_hops)
+
+
+@app.post("/hospital/simulate-patch/{cve_id}")
+def hospital_simulate_patch(cve_id: str, max_hops: int = Query(6, ge=1, le=15)):
+    """Simulates patching a vulnerability (cve_id) and computes before-and-after path impact non-destructively."""
+    return simulate_patch_analysis(cve_id=cve_id, max_hops=max_hops)
 
 
 # --------------------------------------------------------------------- ml

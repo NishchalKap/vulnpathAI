@@ -13,12 +13,11 @@
     "betweenness_score",
     "criticality_critical",
     "criticality_high",
-    "criticality_low",
     "criticality_medium",
     "asset_type_iot",
     "asset_type_network_device",
     "asset_type_server",
     "asset_type_workstation"
   ],
-  "input_dim": 19
+  "input_dim": 18
 }

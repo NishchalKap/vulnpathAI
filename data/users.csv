@@ -1,11 +1,9 @@
 user_id,username,full_name,department,role,is_admin,asset_id
-U001,jsmith,John Smith,IT,SysAdmin,true,A001
-U002,akumar,Anita Kumar,Engineering,DevOps Engineer,true,A012
-U003,mchen,Michael Chen,Engineering,Software Engineer,false,A010
-U004,rpatel,Riya Patel,Engineering,Software Engineer,false,A011
-U005,swilliams,Sara Williams,Finance,CFO,true,A005
-U006,tking,Tom King,Executive,CEO,true,A009
-U007,lgarcia,Laura Garcia,HR,HR Manager,false,A006
-U008,dmoore,David Moore,IT,Network Admin,true,A007
-U009,nwright,Nate Wright,IT,Security Analyst,true,A008
-U010,pjones,Priya Jones,IT,IT Support,false,A014
+U001,dr_smith,Dr. Alice Smith,Clinical,Chief Medical Officer,true,A009
+U002,nurse_john,John Doe,Clinical,Head Nurse,false,A011
+U003,sys_admin,Robert Johnson,IT,Lead SysAdmin,true,A001
+U004,pharm_admin,Sarah Lin,Pharmacy,Chief Pharmacist,true,A006
+U005,rad_tech,Michael Brown,Radiology,Radiology Director,true,A005
+U006,admin_clerk,Emily Davis,Administration,Hospital Administrator,false,A010
+U007,sec_analyst,David Wilson,IT,Cybersecurity Lead,true,A008
+U008,iot_engineer,James Taylor,ICU,Biomedical Engineer,false,A015

@@ -15,6 +15,7 @@ from graph.schema import initialize_schema
 from graph.relationships import link_network, link_exposed_assets
 from ingestion.asset_loader import load_assets, load_users, load_software
 from ingestion.vulnerability_loader import load_vulnerabilities
+from ingestion.enrichment import enrich_graph_vulnerabilities
 
 logger = logging.getLogger(__name__)
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -33,7 +34,7 @@ def load_network(path: Path = DATA_DIR / "network.csv") -> int:
 
 
 def run_full_ingestion() -> Dict[str, int]:
-    """End-to-end pipeline: schema -> assets/users/software -> vulns -> network."""
+    """End-to-end pipeline: schema -> assets/users/software -> vulns -> network -> enrichment."""
     logging.basicConfig(level=logging.INFO)
     initialize_schema()
 
@@ -44,6 +45,7 @@ def run_full_ingestion() -> Dict[str, int]:
     counts["vulnerabilities"] = load_vulnerabilities()
     counts["network_edges"] = load_network()
     link_exposed_assets()
+    counts["enriched_vulnerabilities"] = enrich_graph_vulnerabilities()
 
     logger.info("Full ingestion complete: %s", counts)
     return counts

@@ -74,6 +74,7 @@ tabs = st.tabs(
         "Overview",
         "Network Graph",
         "Attack Paths",
+        "Hospital Security",
         "Risk Scores",
         "Centrality",
         "DNN Predictions",
@@ -193,8 +194,50 @@ with tabs[2]:
         if result:
             st.dataframe(pd.DataFrame(result), use_container_width=True)
 
-# ------------------------------------------------------------- Risk Scores
+# -------------------------------------------------------- Hospital Security
 with tabs[3]:
+    st.subheader("🏥 Hospital Infrastructure Cyber Attack Analysis")
+    st.caption("Entry-point to critical asset routes (EHR, Radiology, Pharmacy), choke-point analysis, and patch simulation.")
+    
+    sub1, sub2, sub3 = st.tabs(["Hospital Attack Paths", "Choke Points", "Patch Simulation"])
+    
+    with sub1:
+        st.write("**Paths to Critical Hospital Assets (Probability Weighted)**")
+        max_h = st.slider("Max hops search limit", 1, 10, 6, key="hosp_max_hops")
+        if st.button("Load Hospital Attack Paths"):
+            paths = api_get("/hospital/attack-paths", params={"max_hops": max_h})
+            if paths:
+                st.dataframe(pd.DataFrame(paths), use_container_width=True)
+                for p in paths[:3]:
+                    st.info(f"Route: {' -> '.join(p['path_hostnames'])} | Weight: {p['path_weight']} | Probability: {p['path_probability']*100:.4f}%")
+            else:
+                st.warning("No hospital attack paths found.")
+                
+    with sub2:
+        st.write("**Hospital Infrastructure Choke Points**")
+        if st.button("Identify Choke Points"):
+            choke = api_get("/hospital/choke-points")
+            if choke:
+                c1, c2 = st.columns(2)
+                with c1:
+                    st.write("**Asset Choke Points**")
+                    st.dataframe(pd.DataFrame(choke.get("asset_choke_points", [])), use_container_width=True)
+                with c2:
+                    st.write("**Vulnerability Choke Points**")
+                    st.dataframe(pd.DataFrame(choke.get("cve_choke_points", [])), use_container_width=True)
+            else:
+                st.warning("No choke point data.")
+                
+    with sub3:
+        st.write("**Patch Simulation (Non-Destructive What-If)**")
+        cve_input = st.text_input("Enter CVE ID to simulate patching", value="CVE-2021-44228")
+        if st.button("Simulate Patch"):
+            sim_res = api_post(f"/hospital/simulate-patch/{cve_input.strip()}")
+            if sim_res:
+                st.json(sim_res)
+
+# ------------------------------------------------------------- Risk Scores
+with tabs[4]:
     st.subheader("Composite Risk Scores")
     scores = api_get("/analysis/risk-scores")
     if scores:
@@ -218,7 +261,7 @@ with tabs[3]:
         st.dataframe(pd.DataFrame(critical), use_container_width=True)
 
 # ------------------------------------------------------------- Centrality
-with tabs[4]:
+with tabs[5]:
     st.subheader("Graph Centrality")
     c1, c2 = st.columns(2)
     with c1:
@@ -233,7 +276,7 @@ with tabs[4]:
             st.dataframe(pd.DataFrame(bw), use_container_width=True)
 
 # --------------------------------------------------------- DNN Predictions
-with tabs[5]:
+with tabs[6]:
     st.subheader("Deep Neural Network — Compromise Risk Predictions")
     st.caption("Feed-forward DNN (PyTorch) trained on graph-derived features: vulnerability posture, exposure, connectivity, and centrality.")
     preds = api_get("/ml/predict")
@@ -252,7 +295,7 @@ with tabs[5]:
         st.warning("No trained model found yet. Click **Train DNN risk model** in the sidebar first.")
 
 # ------------------------------------------------------- Ask the Graph LLM
-with tabs[6]:
+with tabs[7]:
     st.subheader("🤖 Ask the Attack Graph (Groq LLM)")
     st.caption("Natural language → Cypher → Neo4j → natural language answer. Requires GROQ_API_KEY on the API server.")
 

@@ -16,9 +16,6 @@ import urllib.request
 from pathlib import Path
 from typing import Dict, List, Any, Set, Optional
 
-from graph.connection import get_connection
-from graph.nodes import update_vulnerability_enrichment
-
 logger = logging.getLogger(__name__)
 
 EPSS_URL = "https://api.first.org/data/v1/epss"
@@ -145,6 +142,9 @@ def enrich_vulnerability_list(vulns: List[Dict[str, Any]], offline: bool = False
 
 def enrich_graph_vulnerabilities(offline: bool = False) -> int:
     """Enriches all vulnerabilities stored in Neo4j with EPSS, KEV, and p_exploit."""
+    from graph.connection import get_connection
+    from graph.nodes import update_vulnerability_enrichment
+
     conn = get_connection()
     vulns = conn.run_query(
         "MATCH (v:Vulnerability) RETURN v.vuln_id AS vuln_id, v.cve_id AS cve_id, v.cvss_score AS cvss_score"

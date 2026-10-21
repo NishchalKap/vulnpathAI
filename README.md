@@ -109,6 +109,10 @@ Interactive docs at `http://localhost:8000/docs`. Key endpoints:
 | `GET /analysis/critical-assets` | Risk + centrality blended "crown jewels" ranking |
 | `POST /ml/train` | Train/retrain the DNN |
 | `GET /ml/predict` | DNN compromise-probability predictions for all assets |
+| `POST /hospital/optimal-remediation` | Compute optimal K patches maximizing neutralized hospital attack paths |
+| `GET /hospital/attack-paths` | Discovered routes from internet entry points to critical hospital systems |
+| `GET /hospital/choke-points` | Top asset and CVE structural choke points across paths |
+| `POST /hospital/simulate-patch/{cve_id}` | Single CVE non-destructive patch simulation |
 | `POST /llm/ask` | Natural-language question → Cypher → answer |
 | `POST /llm/explain-path` | LLM risk narrative for a specific attack path |
 | `GET /llm/executive-summary` | LLM-generated executive risk summary |
@@ -116,8 +120,84 @@ Interactive docs at `http://localhost:8000/docs`. Key endpoints:
 ### 6. Run the dashboard
 
 ```bash
-streamlit run dashboard/app.py
+### 7. Run offline tests
+
+```bash
+.\venv\Scripts\python.exe -m unittest -v tests/test_hospital.py tests/test_remediation.py
 ```
+
+## Optimal Multi-Vulnerability Remediation Planner
+
+Security teams face limited engineering bandwidth and downtime windows: they cannot patch all vulnerabilities simultaneously. The **Optimal Remediation Planner** solves this budget-constrained defense problem.
+
+### Algorithm & Formulation
+- **Objective**: Given a budget of $K$ patches and a set of discovered multi-hop attack paths $P$ to critical systems, select a subset of vulnerabilities $S \subseteq C$ ($|S| \le K$) maximizing the union of neutralized attack paths:
+  $$\max_{S \subseteq C, |S| \le K} \left| \bigcup_{c \in S} \text{Paths}(c) \right|$$
+- **Method**: Greedy Maximum Marginal Coverage with multi-tier deterministic tie-breaking (Marginal Coverage $\to$ Baseline Coverage $\to$ CVSS $\to$ Alphabetical CVE ID).
+- **Theoretical Guarantee**: Maximum coverage is NP-hard. The greedy heuristic achieves a provable $(1 - 1/e) \approx 63.2\%$ approximation ratio of the global optimum (Nemhauser et al., 1978).
+- **Definitions**:
+  - **Baseline Paths ($|P|$)**: Distinct discovered entry-to-critical attack routes.
+  - **Blocked Paths**: Number of distinct paths that traverse at least one patched CVE in $S$.
+  - **Residual Paths**: Feasible attack routes that remain active ($|P| - \text{Blocked}$).
+  - **Coverage Percentage**: $100 \times \frac{\text{Blocked Paths}}{\text{Baseline Paths}}$.
+
+### API Usage Example
+
+```bash
+curl -X POST "http://localhost:8000/hospital/optimal-remediation" \
+     -H "Content-Type: application/json" \
+     -d '{"budget": 3, "max_hops": 6}'
+```
+
+**Sample Response**:
+```json
+{
+  "requested_budget": 3,
+  "effective_budget": 2,
+  "baseline_paths_count": 5,
+  "blocked_paths_count": 5,
+  "residual_paths_count": 0,
+  "coverage_percentage": 100.0,
+  "recommended_remediations": [
+    {
+      "rank": 1,
+      "cve_id": "CVE-2021-44228",
+      "newly_blocked_paths_count": 4,
+      "cumulative_coverage_percentage": 80.0,
+      "cvss_score": 10.0,
+      "in_kev": true,
+      "affected_assets": ["A003"],
+      "reason": "Patching CVE-2021-44228 blocks 4 additional distinct attack path(s) across affected asset(s): A003."
+    },
+    {
+      "rank": 2,
+      "cve_id": "CVE-2023-27997",
+      "newly_blocked_paths_count": 1,
+      "cumulative_coverage_percentage": 100.0,
+      "cvss_score": 9.8,
+      "in_kev": true,
+      "affected_assets": ["A008"],
+      "reason": "Patching CVE-2023-27997 blocks 1 additional distinct attack path(s) across affected asset(s): A008."
+    }
+  ],
+  "residual_paths": [],
+  "algorithm_metadata": {
+    "method": "Greedy Maximum Coverage",
+    "approximation_ratio": "1 - 1/e (~63.2%) minimum theoretical bound",
+    "is_simulation": true
+  }
+}
+```
+
+### Dashboard Usage
+1. Start the Streamlit application: `streamlit run dashboard/app.py`.
+2. Navigate to the **Hospital Security** tab $\to$ **Optimal Remediation Planner** sub-tab.
+3. Adjust the **Remediation Budget K** slider and click **Compute Optimal Remediation Plan**.
+4. Review the KPI cards, remediation priority table, marginal impact bar chart, and expandable residual path inspector.
+
+### Limitations & Ethical Disclaimer
+- **Simulation Boundary**: The planner operates strictly in-memory; it does not deploy live software patches or reconfigure network firewalls.
+- **Analyzed Graph Paths**: Coverage percentages reflect only the attack trajectories discovered within the analyzed hop depth ($H \le 15$). Attack routes outside the modeled graph or unmapped zero-day vulnerabilities are not accounted for.
 
 ## Using the NVD Kaggle dataset (337k+ CVEs)
 

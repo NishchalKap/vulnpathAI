@@ -49,6 +49,20 @@ class TestHospitalAPI(unittest.TestCase):
         self.assertIn("impact_analysis", data)
         self.assertIn("graph_state_status", data)
 
+    def test_hospital_optimal_remediation_negative_budget(self):
+        response = self.client.post("/hospital/optimal-remediation", json={"budget": -1})
+        self.assertEqual(response.status_code, 400)
+
+    def test_hospital_optimal_remediation_valid(self):
+        response = self.client.post("/hospital/optimal-remediation", json={"budget": 2, "max_hops": 6})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("baseline_paths_count", data)
+        self.assertIn("blocked_paths_count", data)
+        self.assertIn("residual_paths_count", data)
+        self.assertIn("coverage_percentage", data)
+        self.assertIn("recommended_remediations", data)
+
 
 if __name__ == "__main__":
     unittest.main()

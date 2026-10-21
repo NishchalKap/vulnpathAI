@@ -266,6 +266,36 @@ def hospital_simulate_patch(cve_id: str, max_hops: int = Query(6, ge=1, le=15)):
     return simulate_patch_analysis(cve_id=cve_id, max_hops=max_hops)
 
 
+class RemediationPlanRequest(BaseModel):
+    budget: int = 3
+    max_hops: int = 6
+
+
+@app.post("/hospital/optimal-remediation")
+def hospital_optimal_remediation(
+    req: Optional[RemediationPlanRequest] = None,
+    budget: int = Query(3, ge=0, le=50),
+    max_hops: int = Query(6, ge=1, le=15),
+):
+    """
+    Computes an optimal subset of K CVE patches using Greedy Maximum Marginal Coverage
+    to neutralize the maximum number of attack paths leading to critical hospital systems.
+    """
+    eff_budget = req.budget if req and req.budget is not None else budget
+    eff_hops = req.max_hops if req and req.max_hops is not None else max_hops
+
+    if eff_budget < 0:
+        raise HTTPException(status_code=400, detail="Remediation budget must be non-negative.")
+
+    try:
+        from analysis.remediation import get_optimal_remediation_plan
+
+        return get_optimal_remediation_plan(budget=eff_budget, max_hops=eff_hops)
+    except Exception as e:
+        logger.exception("Optimal remediation planning failed")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # --------------------------------------------------------------------- ml
 
 

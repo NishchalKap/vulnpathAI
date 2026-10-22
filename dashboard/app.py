@@ -199,7 +199,9 @@ with tabs[3]:
     st.subheader("🏥 Hospital Infrastructure Cyber Attack Analysis")
     st.caption("Entry-point to critical asset routes (EHR, Radiology, Pharmacy), choke-point analysis, and patch simulation.")
     
-    sub1, sub2, sub3 = st.tabs(["Hospital Attack Paths", "Choke Points", "Patch Simulation"])
+    sub1, sub2, sub3, sub4 = st.tabs(
+        ["Hospital Attack Paths", "Choke Points", "Patch Simulation", "Optimal Remediation Planner"]
+    )
     
     with sub1:
         st.write("**Paths to Critical Hospital Assets (Probability Weighted)**")
@@ -235,6 +237,64 @@ with tabs[3]:
             sim_res = api_post(f"/hospital/simulate-patch/{cve_input.strip()}")
             if sim_res:
                 st.json(sim_res)
+
+    with sub4:
+        st.write("**🎯 Optimal Multi-Vulnerability Remediation Planner (Budget-Constrained)**")
+        st.caption("Greedy Maximum Marginal Coverage algorithm to select the optimal K patches blocking the most attack trajectories.")
+
+        col_b1, col_b2 = st.columns(2)
+        with col_b1:
+            budget_k = st.slider("Remediation Budget K (Max CVE patches)", min_value=1, max_value=10, value=3, key="rem_budget_k")
+        with col_b2:
+            rem_hops = st.slider("Attack Path Search Depth (Max Hops)", min_value=1, max_value=10, value=6, key="rem_hops")
+
+        if st.button("Compute Optimal Remediation Plan", key="btn_compute_remediation"):
+            with st.spinner("Analyzing attack paths and computing greedy maximum coverage..."):
+                plan = api_post("/hospital/optimal-remediation", {"budget": budget_k, "max_hops": rem_hops})
+
+            if plan:
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Baseline Paths", plan.get("baseline_paths_count", 0))
+                m2.metric("Paths Blocked", plan.get("blocked_paths_count", 0), delta=f"{plan.get('coverage_percentage', 0.0)}% coverage")
+                m3.metric("Residual Paths", plan.get("residual_paths_count", 0))
+                m4.metric("Budget Utilized", f"{plan.get('effective_budget', 0)} / {plan.get('requested_budget', budget_k)}")
+
+                recs = plan.get("recommended_remediations", [])
+                if recs:
+                    st.write("### 📋 Recommended Remediation Order")
+                    df_recs = pd.DataFrame(recs)
+                    st.dataframe(
+                        df_recs[["rank", "cve_id", "newly_blocked_paths_count", "cumulative_coverage_percentage", "cvss_score", "in_kev", "affected_assets", "reason"]],
+                        use_container_width=True,
+                    )
+
+                    fig_rem = px.bar(
+                        df_recs,
+                        x="cve_id",
+                        y="newly_blocked_paths_count",
+                        color="cvss_score",
+                        text="newly_blocked_paths_count",
+                        title="Marginal Attack Paths Neutralized by Each Selected Patch",
+                        labels={"newly_blocked_paths_count": "Newly Blocked Paths", "cve_id": "Vulnerability (CVE)"},
+                    )
+                    st.plotly_chart(fig_rem, use_container_width=True)
+                else:
+                    st.info("No patch recommendations found (no attack paths or candidate vulnerabilities exist).")
+
+                residuals = plan.get("residual_paths", [])
+                if residuals:
+                    with st.expander(f"⚠️ View Residual Attack Paths ({len(residuals)} remaining)"):
+                        st.dataframe(pd.DataFrame(residuals), use_container_width=True)
+                else:
+                    st.success("🎉 All analyzed attack paths are completely neutralized under this remediation budget!")
+
+                st.caption(
+                    "ℹ️ **Algorithmic Note**: Maximum coverage is NP-hard. This feature uses a Greedy Maximum Marginal Coverage "
+                    "approximation with a theoretical guarantee of at least 63.2% (1 - 1/e) of optimal coverage. "
+                    "This is an in-memory decision-support simulation that does not alter production data."
+                )
+            else:
+                st.error("Could not obtain remediation plan from API. Verify the FastAPI backend is running.")
 
 # ------------------------------------------------------------- Risk Scores
 with tabs[4]:

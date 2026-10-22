@@ -8,7 +8,6 @@ probability weighting (-log(p)), and non-destructive patch simulation.
 import math
 import logging
 from typing import List, Dict, Any, Optional
-from graph.connection import get_connection
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +20,8 @@ def get_hospital_attack_paths(max_hops: int = 6, exclude_cve: Optional[str] = No
     Discovers attack paths from internet-exposed entry points to critical hospital assets.
     Weights paths using negative log probability: weight = -log(p_exploit).
     """
+    from graph.connection import get_connection
+
     conn = get_connection()
 
     # Retrieve all simple paths from internet-exposed assets to critical hospital assets
@@ -162,6 +163,8 @@ def get_hospital_choke_points(top_n: int = 10, max_hops: int = 6) -> Dict[str, A
                     cve_details[cve] = v
 
     # Fetch asset metadata
+    from graph.connection import get_connection
+
     conn = get_connection()
     all_assets = conn.run_query(
         "MATCH (a:Asset) RETURN a.asset_id AS asset_id, a.hostname AS hostname, "

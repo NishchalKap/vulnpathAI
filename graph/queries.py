@@ -88,6 +88,12 @@ RETURN a.asset_id AS asset_id, a.hostname AS hostname, count(r) AS degree
 ORDER BY degree DESC
 """
 
+Q_NETWORK_TOPOLOGY = """
+MATCH (a:Asset)-[r:CONNECTS_TO]->(b:Asset)
+RETURN a.asset_id AS source, b.asset_id AS target, a.hostname AS source_hostname, b.hostname AS target_hostname,
+       coalesce(r.port, 0) AS port, coalesce(r.protocol, 'TCP') AS protocol
+"""
+
 # ------------------------------------------------------------ ML features
 
 Q_ASSET_FEATURES = """
@@ -160,6 +166,10 @@ def get_paths_from_internet_to_critical() -> List[Dict[str, Any]]:
 
 def get_asset_features() -> List[Dict[str, Any]]:
     return run(Q_ASSET_FEATURES)
+
+
+def get_network_topology() -> List[Dict[str, Any]]:
+    return run(Q_NETWORK_TOPOLOGY)
 
 
 # ------------------------------------------------------ NVD CVE catalog

@@ -20,6 +20,9 @@ def get_hospital_attack_paths(max_hops: int = 6, exclude_cve: Optional[str] = No
     Discovers attack paths from internet-exposed entry points to critical hospital assets.
     Weights paths using negative log probability: weight = -log(p_exploit).
     """
+    if not isinstance(max_hops, int) or max_hops < 1 or max_hops > 15:
+        raise ValueError(f"max_hops must be an integer between 1 and 15. Got: {max_hops}")
+
     from graph.connection import get_connection
 
     conn = get_connection()

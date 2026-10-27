@@ -264,16 +264,31 @@ def plan_optimal_remediation(
 def get_optimal_remediation_plan(
     budget: int = 3,
     max_hops: int = 6,
+    allow_offline_fallback: bool = False,
 ) -> Dict[str, Any]:
     """
     Live integration: pulls attack paths from hospital analysis and returns the optimal plan.
+
+    Args:
+        budget: Number of patches to plan (0 to 50).
+        max_hops: Attack path search depth (1 to 15).
+        allow_offline_fallback: If True, returns empty plan on DB failure; otherwise raises.
     """
+    if not isinstance(budget, int) or budget < 0 or budget > 50:
+        raise ValueError(f"Remediation budget K must be an integer between 0 and 50. Got: {budget}")
+    if not isinstance(max_hops, int) or max_hops < 1 or max_hops > 15:
+        raise ValueError(f"Search depth max_hops must be an integer between 1 and 15. Got: {max_hops}")
+
     from analysis.hospital import get_hospital_attack_paths
 
     try:
         paths = get_hospital_attack_paths(max_hops=max_hops)
     except Exception as e:
-        logger.warning("Failed to retrieve live hospital attack paths: %s", e)
-        paths = []
+        if allow_offline_fallback:
+            logger.warning("Failed to retrieve live hospital attack paths (fallback active): %s", e)
+            paths = []
+        else:
+            logger.error("Failed to retrieve live hospital attack paths: %s", e)
+            raise
 
     return plan_optimal_remediation(paths=paths, budget=budget)

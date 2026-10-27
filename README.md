@@ -120,21 +120,36 @@ Interactive docs at `http://localhost:8000/docs`. Key endpoints:
 ### 6. Run the dashboard
 
 ```bash
-### 7. Run offline tests
+streamlit run dashboard/app.py
+```
+
+### 7. Run the test suite
+
+Run the complete test suite (offline unit and contract tests pass without Neo4j; live database integration tests execute when Neo4j is running):
 
 ```bash
-.\venv\Scripts\python.exe -m unittest -v tests/test_hospital.py tests/test_remediation.py
+# Run all tests across the repository
+python -m unittest discover -s tests -p "test_*.py"
+
+# Or run individual test modules
+python -m unittest -v tests/test_remediation.py
+python -m unittest -v tests/test_hospital.py
+python -m unittest -v tests/test_api.py
 ```
 
 ## Optimal Multi-Vulnerability Remediation Planner
 
-Security teams face limited engineering bandwidth and downtime windows: they cannot patch all vulnerabilities simultaneously. The **Optimal Remediation Planner** solves this budget-constrained defense problem.
+Security teams face limited engineering bandwidth and downtime windows: they cannot patch all vulnerabilities simultaneously. The **Optimal Remediation Planner** solves this budget-constrained defense problem using a **Greedy Maximum Marginal Coverage** approximation algorithm.
 
 ### Algorithm & Formulation
 - **Objective**: Given a budget of $K$ patches and a set of discovered multi-hop attack paths $P$ to critical systems, select a subset of vulnerabilities $S \subseteq C$ ($|S| \le K$) maximizing the union of neutralized attack paths:
   $$\max_{S \subseteq C, |S| \le K} \left| \bigcup_{c \in S} \text{Paths}(c) \right|$$
 - **Method**: Greedy Maximum Marginal Coverage with multi-tier deterministic tie-breaking (Marginal Coverage $\to$ Baseline Coverage $\to$ CVSS $\to$ Alphabetical CVE ID).
-- **Theoretical Guarantee**: Maximum coverage is NP-hard. The greedy heuristic achieves a provable $(1 - 1/e) \approx 63.2\%$ approximation ratio of the global optimum (Nemhauser et al., 1978).
+- **Theoretical Guarantee**: Maximum coverage is NP-hard. The greedy heuristic achieves a provable $(1 - 1/e) \approx 63.2\%$ approximation ratio of the global optimum (Nemhauser et al., 1978). It provides an efficient polynomial-time approximation rather than an exact combinatorial solver.
+- **Supported Parameters & Validation**:
+  - `budget` ($K$): Integer between `0` and `50` (default: `3`).
+  - `max_hops` ($H$): Integer between `1` and `15` (default: `6`).
+  - Values outside these bounds or malformed types are rejected with `HTTP 422 Unprocessable Entity`.
 - **Definitions**:
   - **Baseline Paths ($|P|$)**: Distinct discovered entry-to-critical attack routes.
   - **Blocked Paths**: Number of distinct paths that traverse at least one patched CVE in $S$.

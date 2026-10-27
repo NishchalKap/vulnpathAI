@@ -19,7 +19,7 @@ load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from graph import queries as q
 from graph.schema import initialize_schema
@@ -66,7 +66,7 @@ class PathRequest(BaseModel):
 
 
 class CypherQuestion(BaseModel):
-    question: str
+    question: str = Field(..., min_length=1, description="Natural language question to query the attack graph")
 
 
 class AttackPathExplainRequest(BaseModel):
@@ -127,6 +127,12 @@ def vulnerable_assets(min_cvss: float = Query(7.0, ge=0, le=10)):
 @app.get("/assets/exposed/critical")
 def exposed_critical_assets():
     return q.get_exposed_critical_assets()
+
+
+@app.get("/network/topology")
+def network_topology():
+    """Returns network connectivity edges between assets for graph visualization."""
+    return q.get_network_topology()
 
 
 # ------------------------------------------------------ NVD CVE catalog
@@ -267,15 +273,15 @@ def hospital_simulate_patch(cve_id: str, max_hops: int = Query(6, ge=1, le=15)):
 
 
 class RemediationPlanRequest(BaseModel):
-    budget: int = 3
-    max_hops: int = 6
+    budget: int = Field(3, ge=0, le=50, description="Remediation budget K (max CVE patches to deploy)")
+    max_hops: int = Field(6, ge=1, le=15, description="Maximum attack path search depth in hops")
 
 
 @app.post("/hospital/optimal-remediation")
 def hospital_optimal_remediation(
     req: Optional[RemediationPlanRequest] = None,
-    budget: int = Query(3, ge=0, le=50),
-    max_hops: int = Query(6, ge=1, le=15),
+    budget: int = Query(3, ge=0, le=50, description="Remediation budget K (0 to 50)"),
+    max_hops: int = Query(6, ge=1, le=15, description="Search depth max_hops (1 to 15)"),
 ):
     """
     Computes an optimal subset of K CVE patches using Greedy Maximum Marginal Coverage
@@ -284,13 +290,17 @@ def hospital_optimal_remediation(
     eff_budget = req.budget if req and req.budget is not None else budget
     eff_hops = req.max_hops if req and req.max_hops is not None else max_hops
 
-    if eff_budget < 0:
-        raise HTTPException(status_code=400, detail="Remediation budget must be non-negative.")
+    if eff_budget < 0 or eff_budget > 50:
+        raise HTTPException(status_code=422, detail="Remediation budget must be between 0 and 50.")
+    if eff_hops < 1 or eff_hops > 15:
+        raise HTTPException(status_code=422, detail="Search depth max_hops must be between 1 and 15.")
 
     try:
         from analysis.remediation import get_optimal_remediation_plan
 
         return get_optimal_remediation_plan(budget=eff_budget, max_hops=eff_hops)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         logger.exception("Optimal remediation planning failed")
         raise HTTPException(status_code=500, detail=str(e))

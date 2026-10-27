@@ -12,8 +12,20 @@ from contextlib import contextmanager
 from typing import Optional, Any, Dict, List
 
 from dotenv import load_dotenv
-from neo4j import GraphDatabase, Driver
-from neo4j.exceptions import ServiceUnavailable, AuthError
+try:
+    from neo4j import GraphDatabase, Driver
+    from neo4j.exceptions import ServiceUnavailable, AuthError
+    NEO4J_AVAILABLE = True
+except ImportError:
+    GraphDatabase = None
+    Driver = Any  # type: ignore
+    class ServiceUnavailable(Exception):
+        """Fallback exception when neo4j driver is not installed."""
+        pass
+    class AuthError(Exception):
+        """Fallback exception when neo4j driver is not installed."""
+        pass
+    NEO4J_AVAILABLE = False
 
 load_dotenv()
 
@@ -40,6 +52,10 @@ class Neo4jConnection:
         self._driver: Optional[Driver] = None
 
     def connect(self) -> "Neo4jConnection":
+        if not NEO4J_AVAILABLE:
+            raise ServiceUnavailable(
+                "Neo4j driver is not installed. Please install 'neo4j' (e.g. pip install neo4j==5.24.0) to connect to the database."
+            )
         if self._driver is None:
             try:
                 self._driver = GraphDatabase.driver(

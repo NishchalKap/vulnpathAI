@@ -226,6 +226,66 @@ class TestRemediationPlanner(unittest.TestCase):
         self.assertEqual(res["recommended_remediations"][1]["newly_blocked_paths_count"], 1)
         self.assertEqual(res["blocked_paths_count"], 3)
 
+    def test_user_specified_overlapping_patch_fixture(self):
+        """18. Synthetic fixture: Patch A blocks p1,p2; Patch B blocks p2,p3; Patch C blocks p4."""
+        p1 = {"path_assets": ["A1", "A2"], "vulnerabilities": [{"cve_id": "CVE-A", "cvss_score": 9.0}]}
+        p2 = {"path_assets": ["A2", "A3"], "vulnerabilities": [{"cve_id": "CVE-A", "cvss_score": 9.0}, {"cve_id": "CVE-B", "cvss_score": 9.0}]}
+        p3 = {"path_assets": ["A3", "A4"], "vulnerabilities": [{"cve_id": "CVE-B", "cvss_score": 9.0}]}
+        p4 = {"path_assets": ["A4", "A5"], "vulnerabilities": [{"cve_id": "CVE-C", "cvss_score": 9.0}]}
+        paths = [p1, p2, p3, p4]
+
+        # K=1: CVE-A blocks {p1, p2} (2 paths)
+        res_k1 = plan_optimal_remediation(paths, budget=1)
+        self.assertEqual(res_k1["recommended_remediations"][0]["cve_id"], "CVE-A")
+        self.assertEqual(res_k1["blocked_paths_count"], 2)
+
+        # K=2: CVE-A blocks {p1, p2}, then CVE-B blocks {p3} (3 paths total)
+        res_k2 = plan_optimal_remediation(paths, budget=2)
+        selected_k2 = [r["cve_id"] for r in res_k2["recommended_remediations"]]
+        self.assertEqual(selected_k2, ["CVE-A", "CVE-B"])
+        self.assertEqual(res_k2["blocked_paths_count"], 3)
+
+        # K=3: CVE-C is added, covering all 4 paths (100%)
+        res_k3 = plan_optimal_remediation(paths, budget=3)
+        self.assertEqual(res_k3["blocked_paths_count"], 4)
+        self.assertEqual(res_k3["coverage_percentage"], 100.0)
+
+    def test_greedy_vs_global_optimum_suboptimality(self):
+        """19. Verified example where greedy maximum coverage yields 7/8 paths vs exact optimum 8/8."""
+        cve_map = {
+            "p1": ["CVE-1", "CVE-2"],
+            "p2": ["CVE-1", "CVE-2"],
+            "p3": ["CVE-1", "CVE-3"],
+            "p4": ["CVE-1", "CVE-3"],
+            "p5": ["CVE-1", "CVE-3"],
+            "p6": ["CVE-2"],
+            "p7": ["CVE-2"],
+            "p8": ["CVE-3"],
+        }
+        paths = [
+            {"path_assets": [f"Node_{pid}"], "vulnerabilities": [{"cve_id": c, "cvss_score": 9.0} for c in cves]}
+            for pid, cves in cve_map.items()
+        ]
+        res = plan_optimal_remediation(paths, budget=2)
+        # Greedy picks CVE-1 (5 paths), then CVE-2 (2 marginal paths) -> 7 total
+        # Exact combinatorial optimum {CVE-2, CVE-3} covers all 8 paths
+        self.assertEqual(res["blocked_paths_count"], 7)
+        self.assertEqual(res["baseline_paths_count"], 8)
+        self.assertLess(res["blocked_paths_count"], 8)
+
+    def test_get_optimal_remediation_plan_bounds_validation(self):
+        """20. Internal interface boundary checks reject out-of-range budget and max_hops."""
+        from analysis.remediation import get_optimal_remediation_plan
+
+        with self.assertRaises(ValueError):
+            get_optimal_remediation_plan(budget=-1)
+        with self.assertRaises(ValueError):
+            get_optimal_remediation_plan(budget=51)
+        with self.assertRaises(ValueError):
+            get_optimal_remediation_plan(max_hops=0)
+        with self.assertRaises(ValueError):
+            get_optimal_remediation_plan(max_hops=16)
+
 
 if __name__ == "__main__":
     unittest.main()
